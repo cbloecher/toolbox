@@ -116,9 +116,10 @@
       '<div class="team-header"><div class="team-tag">' + teams[teamId] + ' · ' +
       (home ? "Heim" : "Auswärts") + '</div>' +
       '<div class="team-name">' + escapeHtml(team.name) + '</div>' +
-      '<div class="team-goals" aria-label="' + total.goals + ' Tore">' + total.goals + '</div>' +
-      '<div class="team-stats">' + current.shooters + ' Schützen / HZ · <strong>Σ ' +
-      total.points + ' Pkt' + (total.provisional ? '*' : '') + '</strong></div></div>' +
+      '<div class="team-value-caption">HHV-Wertung · Σ Halbzeiten' + (total.provisional ? ' *' : '') + '</div>' +
+      '<div class="team-goals" aria-label="' + total.points + ' Wertungspunkte">' + total.points + '</div>' +
+      '<div class="team-stats"><strong>' + total.goals + ' Tore gesamt</strong> · ' +
+      current.goals + ' Tore / ' + current.shooters + ' Schützen (' + game.half + '. HZ)</div></div>' +
       '<div class="team-bottom"><span class="team-tap-hint">＋ Tor erfassen</span>' +
       '<span class="team-scorer-caption">Torschützen · aktuelle Halbzeit</span>' +
       '<div class="team-scorers">' + (chips + open || '<span class="no-shooters">Noch keine Tore</span>') +
@@ -270,7 +271,8 @@
         '">' + key + '</button>';
     }).join("");
     wrapSheet(teams[teamId] + " · Schütze",
-      '<p class="sheet-help">Das Tor ist bereits gezählt. Nummer 0–99 eingeben und übernehmen. ' +
+      '<p class="sheet-help">Das Tor ist bereits gezählt. Nach der <strong>zweiten Ziffer</strong> ' +
+      'wird die Nummer automatisch übernommen; bei <strong>einer Ziffer</strong> „Schütze übernehmen“ tippen. ' +
       '„?“ oder Schließen belässt den Schützen unbekannt.</p>' +
       '<div class="keypad-preview" aria-live="polite">' +
       '<span>Rückennummer</span><strong>' + (digits ? '#' + escapeHtml(digits) : '–') + '</strong></div>' +
@@ -278,6 +280,20 @@
       '<button type="button" class="primary-button full-button" data-action="keypad-apply"' +
       (digits ? '' : ' disabled') + '>Schütze übernehmen</button>' +
       '<button type="button" class="danger-button full-button" data-action="keypad-remove">Tor zurücknehmen</button>');
+  }
+  function enterScorerDigit(digit) {
+    if (!ui.sheet || ui.sheet.type !== "scorer" || !/^[0-9]$/.test(String(digit))) return;
+    const number = (ui.sheet.number || "") + digit;
+    if (number.length === 2) {
+      // Zweite Ziffer: ohne separaten Bestätigungstipp genau dieses Tor zuordnen.
+      const goalId = ui.sheet.goalId;
+      const player = mutate(() => Core.assignGoalNumber(game, goalId, number),
+        "Schütze #" + number + " gespeichert");
+      if (player) closeSheet();
+      return;
+    }
+    ui.sheet.number = number;
+    renderSheet();
   }
   function renderRename() {
     const { teamId, playerId } = ui.sheet;
@@ -329,9 +345,8 @@
       return;
     }
     if (act === "keypad-digit") {
-      const digit = button.dataset.digit;
-      ui.sheet.number = (ui.sheet.number || "").length >= 2 ? digit : (ui.sheet.number || "") + digit;
-      renderSheet(); return;
+      enterScorerDigit(button.dataset.digit);
+      return;
     }
     if (act === "keypad-back") {
       ui.sheet.number = (ui.sheet.number || "").slice(0, -1);
@@ -495,8 +510,7 @@
     if (!ui.sheet || ui.sheet.type !== "scorer") return;
     if (/^[0-9]$/.test(event.key)) {
       event.preventDefault();
-      ui.sheet.number = (ui.sheet.number || "").length >= 2 ? event.key : (ui.sheet.number || "") + event.key;
-      renderSheet();
+      enterScorerDigit(event.key);
     } else if (event.key === "Backspace") {
       event.preventDefault();
       ui.sheet.number = (ui.sheet.number || "").slice(0, -1);
