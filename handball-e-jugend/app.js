@@ -528,6 +528,8 @@
   if (ui.storageError) toast("Lokale Speicherung derzeit nicht verfügbar.");
   // Optional: offline reload after one successful HTTPS visit (not a native app).
   if ("serviceWorker" in navigator && (location.protocol === "https:" || location.hostname === "localhost")) {
-    navigator.serviceWorker.register("./sw.js").catch(() => { /* No impact on the live counter. */ });
+    navigator.serviceWorker.register("./sw.js", { updateViaCache: "none" })
+      .then(registration => registration.update())
+      .catch(() => { /* Offline counter remains usable when update check fails. */ });
   }
 })();
